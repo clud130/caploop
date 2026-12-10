@@ -27,7 +27,7 @@ docker compose up --build -d
 ```
 
 ## Deployment
-- Live site (Vercel): **PASTE YOUR VERCEL LINK HERE**
+- Live site (Vercel): https://caploop-vert.vercel.app 
 - CI: `.github/workflows/ci.yml` installs, lints and builds on every push and pull request to `main`.
 - CD: Vercel deploys a preview for each pull request and production on every merge to `main`.
 - Workflow: feature branch -> pull request -> green CI + Vercel preview -> merge -> production.
