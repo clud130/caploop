@@ -1,15 +1,17 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  INITIAL_NOTICES, INITIAL_REVISIONS, INITIAL_VERSIONS,
-  type Notice, type Revision, type RevisionStatus, type Version,
+  INITIAL_NOTICES, INITIAL_REQUIREMENTS, INITIAL_REVISIONS, INITIAL_VERSIONS, fmtDeadline,
+  type Notice, type Requirement, type Revision, type RevisionStatus, type Version,
 } from "./data";
 
-const KEY = "caploop-state-v1";
+const KEY = "caploop-state-v2";
 
 interface State {
   signedIn: boolean;
   role: string;
-  submitted: boolean; // Chapters 1–5 submitted to the Coordinator
+  submitted: boolean; // true once every posted item is submitted
+  requirements: Requirement[]; // chapters + manuscript posted by the Coordinator
+  submissions: Record<string, string | null>; // requirement id -> date submitted
   revisions: Revision[];
   versions: Version[];
   notices: Notice[];
@@ -20,6 +22,8 @@ const initial: State = {
   signedIn: false,
   role: "Student",
   submitted: false,
+  requirements: INITIAL_REQUIREMENTS,
+  submissions: {},
   revisions: INITIAL_REVISIONS,
   versions: INITIAL_VERSIONS,
   notices: INITIAL_NOTICES,
@@ -30,6 +34,9 @@ interface Store extends State {
   signIn: (role?: string) => void;
   signOut: () => void;
   submitChapters: () => void;
+  submitItems: (ids: string[]) => void;
+  editRequirement: (id: string, deadline: string) => void;
+  postRequirements: (ids: string[]) => string | null; // returns an error message, or null when posted
   setRevision: (id: string, status: RevisionStatus) => void;
   addVersion: (v: Omit<Version, "id" | "status" | "author" | "date">) => Version;
   markRead: (id: string) => void;
@@ -62,13 +69,48 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     window.setTimeout(() => setToast(null), 2400);
   };
 
+  const submitAll = () => {
+    const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+    setS((p) => {
+      const submissions = { ...p.submissions };
+      p.requirements.filter((r) => r.posted).forEach((r) => { submissions[r.id] = today; });
+      return { ...p, submissions, submitted: p.requirements.every((r) => r.posted && submissions[r.id]) };
+    });
+  };
+
   const value = useMemo<Store>(() => ({
     ...s,
     toast,
     say,
     signIn: (role = "Student") => setS((p) => ({ ...p, signedIn: true, role })),
     signOut: () => setS((p) => ({ ...p, signedIn: false })),
-    submitChapters: () => setS((p) => ({ ...p, submitted: true })),
+    submitChapters: () => submitAll(),
+    submitItems: (ids) =>
+      setS((p) => {
+        const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+        const submissions = { ...p.submissions };
+        ids.forEach((id) => { submissions[id] = today; });
+        const submitted = p.requirements.every((r) => r.posted && submissions[r.id]);
+        return { ...p, submissions, submitted };
+      }),
+    editRequirement: (id, deadline) =>
+      setS((p) => ({ ...p, requirements: p.requirements.map((r) => (r.id === id ? { ...r, deadline } : r)) })),
+    postRequirements: (ids) => {
+      const targets = s.requirements.filter((r) => ids.includes(r.id));
+      if (targets.length === 0) return "Choose at least one item to post.";
+      if (targets.some((r) => !r.deadline)) return "Set a deadline for every item you post.";
+      if (targets.some((r) => new Date(r.deadline).getTime() < Date.now())) return "A deadline cannot be in the past.";
+      setS((p) => ({
+        ...p,
+        requirements: p.requirements.map((r) => (ids.includes(r.id) ? { ...r, posted: true } : r)),
+        submitted: false,
+        notices: [
+          ...targets.map((r) => ({ id: `post-${r.id}-${Date.now()}`, title: `${r.name} posted`, detail: `Deadline ${fmtDeadline(r.deadline)}`, to: "/submissions", read: false })),
+          ...p.notices,
+        ],
+      }));
+      return null;
+    },
     setRevision: (id, status) =>
       setS((p) => ({ ...p, revisions: p.revisions.map((r) => (r.id === id ? { ...r, status } : r)) })),
     addVersion: (v) => {
@@ -100,8 +142,8 @@ export function useStore() {
 }
 
 export const badgeTone = (status: string): "" | "warn" | "ok" | "bad" => {
-  if (["Completed", "Approved", "Verified", "Resolved"].includes(status)) return "ok";
+  if (["Completed", "Approved", "Verified", "Resolved", "Submitted", "Posted"].includes(status)) return "ok";
   if (["Pending", "Upcoming", "Draft", "Not submitted"].includes(status)) return "warn";
-  if (["Needs Revision"].includes(status)) return "bad";
+  if (["Needs Revision", "Overdue"].includes(status)) return "bad";
   return "";
 };
