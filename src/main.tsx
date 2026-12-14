@@ -16,9 +16,10 @@ function App() {
     <Routes>
       <Route path="/login" element={<P.Login />} />
       <Route element={<Guard><Shell /></Guard>}>
-        <Route path="/" element={<P.Dashboard />} />
+        <Route path="/" element={<P.Home />} />
         <Route path="/lifecycle" element={<P.Lifecycle />} />
         <Route path="/documents" element={<P.Documents />} />
+        <Route path="/submissions" element={<P.Submissions />} />
         <Route path="/versions" element={<P.Versions />} />
         <Route path="/versions/:id" element={<P.VersionPreview />} />
         <Route path="/compare" element={<P.Compare />} />
