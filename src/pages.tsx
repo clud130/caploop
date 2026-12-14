@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Badge, Card, Hr, Intro, Row, SubmitChaptersModal } from "./components";
-import { FORMS, GROUP, STAGES, STAGE_ROUTE, WEEKLY } from "./data";
+import { FORMS, GROUP, STAGES, STAGE_ROUTE, WEEKLY, fmtDeadline } from "./data";
 import { useStore } from "./store";
 
 function SubmitButton({ label = "Submit Chapters 1–5" }: { label?: string }) {
@@ -122,8 +122,8 @@ export function Documents() {
         <Link className="btn" to="/upload">Upload revision</Link>
       </Intro>
       <Card title="Project 1 submission" note="Submit five chapter drafts and the compiled manuscript for Coordinator review." pad>
-        <div className="status-box"><small>PROJECT 1 STATUS</small><b style={{ fontSize: 14 }}>{submitted ? "Submitted" : "Not submitted"}</b></div>
-        <div className="actions">{!submitted && <SubmitButton />}<button className="btn secondary" onClick={() => nav("/lifecycle")}>View submission status</button></div>
+        <div className="status-box"><small>PROJECT 1 STATUS</small><b style={{ fontSize: 14 }}>{submitted ? "All items submitted" : "Not submitted"}</b></div>
+        <div className="actions">{!submitted && <SubmitButton />}<button className="btn secondary" onClick={() => nav("/submissions")}>View submission status</button></div>
       </Card>
       <div className="cols">
         <div className="col">
@@ -445,16 +445,109 @@ export function Login() {
   );
 }
 
+/* ---------- Student: submissions (chapters 1–5 and manuscript) ---------- */
+export function Submissions() {
+  const { requirements, submissions, submitItems, say } = useStore();
+  const statusOf = (r: (typeof requirements)[number]) =>
+    submissions[r.id] ? "Submitted"
+    : !r.posted ? "Not posted"
+    : new Date(r.deadline).getTime() < Date.now() ? "Overdue"
+    : "Pending";
+  const waiting = requirements.filter((r) => r.posted && !submissions[r.id]);
+  return (
+    <>
+      <Intro eyebrow="PROJECT 1" title="Submissions" sub="Chapters 1–5 and the manuscript posted by your Coordinator.">
+        {waiting.length > 0 && <SubmitButton label="Submit all posted items" />}
+      </Intro>
+      <Card title="Chapters and manuscript" note="Submit each item before its deadline." pad>
+        <table className="tbl">
+          <thead><tr><th>Item</th><th>Status</th><th>Deadline</th><th>Last submitted</th><th /></tr></thead>
+          <tbody>
+            {requirements.map((r) => {
+              const st = statusOf(r);
+              return (
+                <tr key={r.id}>
+                  <td>{r.name}</td>
+                  <td><Badge status={st} /></td>
+                  <td>{r.posted ? fmtDeadline(r.deadline) : "—"}</td>
+                  <td>{submissions[r.id] ?? "—"}</td>
+                  <td>
+                    {submissions[r.id]
+                      ? <Link className="lnk" to="/documents">View</Link>
+                      : r.posted
+                        ? <button className="lnk" onClick={() => { submitItems([r.id]); say(`${r.name} submitted`); }}>Submit</button>
+                        : <span className="note">Waiting for Coordinator</span>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </Card>
+    </>
+  );
+}
+
+/* ---------- Coordinator: post chapters, manuscript and deadlines ---------- */
+export function Requirements() {
+  const { requirements, submissions, editRequirement, postRequirements, say } = useStore();
+  const [err, setErr] = useState("");
+  const drafts = requirements.filter((r) => !r.posted).map((r) => r.id);
+  const post = (ids: string[], msg: string) => {
+    const e = postRequirements(ids);
+    setErr(e ?? "");
+    if (!e) say(msg);
+  };
+  return (
+    <>
+      <Intro eyebrow="COORDINATOR" title="Chapters and manuscript" sub="Post what every group must submit and set a deadline for each." />
+      <Card title="Required submissions" note="Groups are notified when an item is posted." pad>
+        <table className="tbl">
+          <thead><tr><th>Item</th><th>Status</th><th>Deadline</th><th>Group 01</th><th /></tr></thead>
+          <tbody>
+            {requirements.map((r) => (
+              <tr key={r.id}>
+                <td>{r.name}</td>
+                <td><Badge status={r.posted ? "Posted" : "Draft"} /></td>
+                <td>
+                  <input type="datetime-local" aria-label={`Deadline for ${r.name}`} value={r.deadline}
+                    onChange={(e) => editRequirement(r.id, e.target.value)} />
+                </td>
+                <td>{submissions[r.id] ? `Submitted ${submissions[r.id]}` : r.posted ? "Waiting" : "—"}</td>
+                <td>
+                  <button className="lnk" onClick={() => post([r.id], r.posted ? "Deadline updated" : `${r.name} posted`)}>
+                    {r.posted ? "Update" : "Post"}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {err && <p className="err">{err}</p>}
+        <div className="actions">
+          <button className="btn" disabled={drafts.length === 0} onClick={() => post(drafts, "Requirements posted")}>Post requirements</button>
+          <button className="btn secondary" onClick={() => say("Draft saved")}>Save draft</button>
+        </div>
+      </Card>
+    </>
+  );
+}
+
+export function Home() {
+  const { role } = useStore();
+  return role === "Coordinator" ? <Requirements /> : <Dashboard />;
+}
+
 export function Roles() {
   const { signIn, say } = useStore();
   const nav = useNavigate();
   return (
     <>
-      <Intro eyebrow="PROTOTYPE" title="Switch role" sub="Only the Student workspace is built so far." />
+      <Intro eyebrow="PROTOTYPE" title="Switch role" sub="The Student and Coordinator workspaces are built so far." />
       <Card pad>
         {["Student", "Adviser", "Panelist", "Coordinator", "Chairperson"].map((r, i) => (
           <div key={r}>{i > 0 && <Hr />}
-            <Row tall title={r} sub={r === "Student" ? "Available" : "Not built yet"} onClick={() => { if (r === "Student") { signIn(r); nav("/"); } else say(`${r} workspace is not built yet`); }} />
+            <Row tall title={r} sub={r === "Student" || r === "Coordinator" ? "Available" : "Not built yet"} onClick={() => { if (r === "Student" || r === "Coordinator") { signIn(r); nav("/"); } else say(`${r} workspace is not built yet`); }} />
           </div>
         ))}
       </Card>
