@@ -77,27 +77,27 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   );
 }
 
-/* ---------- Submit Chapters 1–5 overlay (the "⟹ !open" prototype link) ---------- */
+/* ---------- Submit chapters overlay: only items the Coordinator has posted can be submitted ---------- */
 export function SubmitChaptersModal({ onClose }: { onClose: () => void }) {
-  const { submitChapters, submitted, say } = useStore();
-  const chapters = ["Chapter 1", "Chapter 2", "Chapter 3", "Chapter 4", "Chapter 5", "Compiled manuscript"];
-  const [picked, setPicked] = useState<string[]>(submitted ? chapters : []);
-  const ready = picked.length === chapters.length;
+  const { requirements, submissions, submitItems, say } = useStore();
+  const open = requirements.filter((r) => r.posted && !submissions[r.id]);
+  const [picked, setPicked] = useState<string[]>(open.map((r) => r.id));
 
   return (
-    <Modal title="Submit Chapters 1–5" onClose={onClose}>
-      <p className="note">Submit five chapter drafts and the compiled manuscript for Coordinator review.</p>
-      {chapters.map((c) => (
-        <label key={c} className="check">
-          <input type="checkbox" checked={picked.includes(c)} disabled={submitted}
-            onChange={(e) => setPicked(e.target.checked ? [...picked, c] : picked.filter((x) => x !== c))} />
-          {c}
+    <Modal title="Submit chapters and manuscript" onClose={onClose}>
+      <p className="note">Choose what to send to the Coordinator. Only items posted by the Coordinator can be submitted.</p>
+      {open.length === 0 && <p className="note">Nothing is waiting for submission right now.</p>}
+      {open.map((r) => (
+        <label key={r.id} className="check">
+          <input type="checkbox" checked={picked.includes(r.id)}
+            onChange={(e) => setPicked(e.target.checked ? [...picked, r.id] : picked.filter((x) => x !== r.id))} />
+          {r.name}
         </label>
       ))}
-      {!ready && !submitted && <p className="err">Attach all six items before submitting.</p>}
+      {open.length > 0 && picked.length === 0 && <p className="err">Select at least one item to submit.</p>}
       <div className="actions">
-        <button className="btn" disabled={!ready || submitted} onClick={() => { submitChapters(); say("Submitted to the Coordinator"); onClose(); }}>
-          {submitted ? "Already submitted" : "Submit"}
+        <button className="btn" disabled={picked.length === 0} onClick={() => { submitItems(picked); say("Submitted to the Coordinator"); onClose(); }}>
+          Submit
         </button>
         <button className="btn secondary" onClick={onClose}>Close</button>
       </div>
@@ -106,10 +106,17 @@ export function SubmitChaptersModal({ onClose }: { onClose: () => void }) {
 }
 
 /* ---------- app shell ---------- */
+const COORDINATOR_NAV = [
+  ["/", "Chapters and manuscript", "docs"],
+  ["/profile", "Profile", "profile"],
+  ["/settings", "Settings", "settings"],
+] as const;
+
 const NAV = [
   ["/", "Dashboard", "home"],
   ["/lifecycle", "Capstone lifecycle", "lifecycle"],
   ["/documents", "Documents", "docs"],
+  ["/submissions", "Submissions", "docs"],
   ["/versions", "Version history", "versions"],
   ["/feedback", "Panel feedback", "feedback"],
   ["/analytics", "Progress analytics", "analytics"],
@@ -121,7 +128,8 @@ const NAV = [
 ] as const;
 
 export function Shell() {
-  const { mobilePreview, toggleMobile, signOut, toast, notices } = useStore();
+  const { mobilePreview, toggleMobile, signOut, toast, notices, role } = useStore();
+  const coordinator = role === "Coordinator";
   const nav = useNavigate();
   const unread = notices.filter((n) => !n.read).length;
 
@@ -132,8 +140,8 @@ export function Shell() {
           <div className="seal">MSU<img src={`${import.meta.env.BASE_URL}assets/seal.png`} alt="" onError={(e) => (e.currentTarget.style.display = "none")} /></div>
           <div><b>CapLoop</b><small>MSU-Naawan</small></div>
         </div>
-        <div className="ws-label">STUDENT WORKSPACE</div>
-        {NAV.map(([to, label, icon]) => (
+        <div className="ws-label">{coordinator ? "COORDINATOR WORKSPACE" : "STUDENT WORKSPACE"}</div>
+        {(coordinator ? COORDINATOR_NAV : NAV).map(([to, label, icon]) => (
           <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => `nav ${isActive ? "active" : ""}`}>
             <Icon name={icon} />{label}
           </NavLink>
