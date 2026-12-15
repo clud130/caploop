@@ -434,7 +434,7 @@ export function Login() {
         if (!/^\S+@\S+\.\S+$/.test(email)) return setErr("Enter your institutional email.");
         signIn("Student"); nav("/");
       }}>
-        <div className="brand"><div className="seal">MSU</div><div><b>CapLoop</b><small style={{ color: "#244bd8" }}>MSU-Naawan</small></div></div>
+        <div className="brand"><div className="seal">MSU<img src={`${import.meta.env.BASE_URL}assets/seal.png`} alt="" onError={(e) => (e.currentTarget.style.display = "none")} /></div><div><b>CapLoop</b><small style={{ color: "#244bd8" }}>MSU-Naawan</small></div></div>
         <h2 style={{ margin: 0 }}>Institutional sign-in</h2>
         <label className="field">Email<input type="text" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@msunaawan.edu.ph" /></label>
         {err && <p className="err">{err}</p>}
