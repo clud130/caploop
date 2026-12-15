@@ -79,3 +79,25 @@ export const GROUP = {
   title: "CapLoop: A Closed-Loop Capstone Lifecycle Management System",
   program: "BS Information Technology · MSU-Naawan",
 };
+
+/* ---------- Chapters, manuscript and deadlines (posted by the Coordinator) ---------- */
+export interface Requirement {
+  id: string;
+  name: string;
+  posted: boolean;
+  deadline: string;
+}
+
+export const INITIAL_REQUIREMENTS: Requirement[] = [
+  { id: "ch1", name: "Chapter 1 · Introduction", posted: true, deadline: "2026-12-18T17:00" },
+  { id: "ch2", name: "Chapter 2 · Review of related literature", posted: true, deadline: "2026-12-18T17:00" },
+  { id: "ch3", name: "Chapter 3 · Methodology", posted: true, deadline: "2026-12-20T17:00" },
+  { id: "ch4", name: "Chapter 4 · Results and discussion", posted: false, deadline: "" },
+  { id: "ch5", name: "Chapter 5 · Summary and conclusion", posted: false, deadline: "" },
+  { id: "manuscript", name: "Final manuscript", posted: false, deadline: "" },
+];
+
+export const fmtDeadline = (iso: string) =>
+  iso
+    ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })
+    : "—";
