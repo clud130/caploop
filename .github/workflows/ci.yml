@@ -22,7 +22,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Check code (lint)
+      - name: Check code style (lint)
         run: npm run lint --if-present
 
       - name: Run tests
