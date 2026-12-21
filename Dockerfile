@@ -1,4 +1,4 @@
-# Stage 1: build the app
+# Stage 1: build the React (Vite) app. Base images use pinned tags.
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package*.json ./
@@ -6,7 +6,7 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-# Stage 2: serve the built files
+# Stage 2: serve the built files with Nginx
 FROM nginx:1.27-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
