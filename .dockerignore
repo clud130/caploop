@@ -1,8 +1,11 @@
 node_modules
-dist
+npm-debug.log
 .git
-.github
+.gitignore
 .env
-*.md
+dist
+build
+.next
 Dockerfile
-.dockerignore
+docker-compose.yml
+README.md
