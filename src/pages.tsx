@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Badge, Card, Hr, Intro, Row, SubmitChaptersModal } from "./components";
 import { FORMS, GROUP, STAGES, STAGE_ROUTE, WEEKLY, fmtDay, fmtDeadline, fmtSchedule } from "./data";
+import { FileLinks, SAVE_ERROR, clearFiles, saveFile } from "./files";
 import { useStore } from "./store";
 import { AdviserHome, ChairHome, PanelistHome } from "./staff";
 
@@ -179,7 +180,7 @@ export function VersionPreview() {
   return (
     <>
       <Intro eyebrow="DOCUMENTS / HISTORY" title={v.title} sub={`${v.chapters} · ${v.date} · ${v.author}`} />
-      <Card title="Summary" pad><Badge status={v.status} /><p>{v.notes}</p>{v.fileName && <p className="note">File: {v.fileName}</p>}</Card>
+      <Card title="Summary" pad><Badge status={v.status} /><p>{v.notes}</p>{v.fileName && <FileLinks id={v.id} name={v.fileName} />}</Card>
       <div className="actions"><Link className="btn secondary" to="/versions">Back to history</Link></div>
     </>
   );
@@ -220,10 +221,11 @@ export function Upload() {
   const [file, setFile] = useState<File | null>(null);
   const [err, setErr] = useState("");
 
-  const submit = () => {
+  const submit = async () => {
     if (!file) return setErr("Choose a PDF or Word file.");
     if (!/\.(pdf|docx?)$/i.test(file.name)) return setErr("Only .pdf, .doc or .docx files are accepted.");
-    addVersion({ title, chapters, notes: notes || "No notes.", fileName: file.name });
+    const version = addVersion({ title, chapters, notes: notes || "No notes.", fileName: file.name });
+    try { await saveFile(version.id, file); } catch { return setErr(SAVE_ERROR); }
     say("Revision uploaded");
     nav("/versions");
   };
@@ -350,15 +352,17 @@ export function Clearance() {
       <Card pad>{items.map(([t, s, st], i) => <div key={t}>{i > 0 && <Hr />}<Row tall title={t} sub={s} status={st} chev={false} /></div>)}</Card>
       <Card title="Quality assurance certificate" note="Upload the signed certificate as a PDF." pad>
         <label className="field">Certificate file
-          <input type="file" accept=".pdf" onChange={(e) => {
+          <input type="file" accept=".pdf" onChange={async (e) => {
             const file = e.target.files?.[0];
             if (!file) return;
             if (!/\.pdf$/i.test(file.name)) return setErr("Only .pdf files are accepted.");
+            try { await saveFile("qa", file); } catch { return setErr(SAVE_ERROR); }
             setErr("");
             decide({ qaFile: file.name }, "QA certificate uploaded", file.name, "/chair/printing", "Chairperson");
             say("Certificate uploaded");
           }} />
         </label>
+        {qaFile && <FileLinks id="qa" name={qaFile} />}
         {err && <p className="err">{err}</p>}
       </Card>
     </>
@@ -451,7 +455,7 @@ export function Settings() {
         <Row tall title="Notifications" sub="Review recent project alerts" to="/notifications" /><Hr />
         <Row tall title="Switch role" sub="Open a sample staff workspace" to="/roles" /><Hr />
         <Row tall title="Other platform" sub="Switch between Web, Desktop and Mobile" onClick={() => setPlatform(platform === "web" ? "desktop" : platform === "desktop" ? "mobile" : "web")} status={platform === "web" ? "Web" : platform === "desktop" ? "Desktop" : "Mobile"} /><Hr />
-        <Row tall title="Reset demo data" sub="Restore the sample records" onClick={() => { reset(); say("Demo data reset"); }} /><Hr />
+        <Row tall title="Reset demo data" sub="Restore the sample records" onClick={() => { clearFiles().catch(() => {}); reset(); say("Demo data reset"); }} /><Hr />
         <Row tall title="Sign out" sub="Return to institutional sign-in" onClick={() => { signOut(); nav("/login"); }} />
       </Card>
     </>
@@ -520,7 +524,7 @@ export function Submissions() {
                   <td><Badge status={st} /></td>
                   <td>{r.posted ? fmtDeadline(r.deadline) : "—"}</td>
                   <td>{submissions[r.id] ?? "—"}</td>
-                  <td>{files[r.id] ?? "—"}</td>
+                  <td>{files[r.id] ? <FileLinks id={r.id} name={files[r.id]} /> : "—"}</td>
                   <td>
                     {submissions[r.id]
                       ? <Link className="lnk" to="/documents">View</Link>
@@ -564,7 +568,7 @@ export function Requirements() {
                   <input type="datetime-local" aria-label={`Deadline for ${r.name}`} value={r.deadline}
                     onChange={(e) => editRequirement(r.id, e.target.value)} />
                 </td>
-                <td>{submissions[r.id] ? `Submitted ${submissions[r.id]}` : r.posted ? "Waiting" : "—"}{files[r.id] && <small className="filename">{files[r.id]}</small>}</td>
+                <td>{submissions[r.id] ? `Submitted ${submissions[r.id]}` : r.posted ? "Waiting" : "—"}{files[r.id] && <FileLinks id={r.id} name={files[r.id]} />}</td>
                 <td>
                   <button className="lnk" onClick={() => post([r.id], r.posted ? "Deadline updated" : `${r.name} posted`)}>
                     {r.posted ? "Update" : "Post"}
