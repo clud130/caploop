@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { SAVE_ERROR, saveFile } from "./files";
 import { badgeTone, useStore, type Platform } from "./store";
 
 /* ---------- icons (stroke icons drawn inline; replace with Figma exports if you prefer) ---------- */
@@ -83,7 +84,7 @@ export function SubmitChaptersModal({ onClose, only }: { onClose: () => void; on
   const { requirements, submissions, submitItems, say } = useStore();
   const open = requirements.filter((r) => r.posted && !submissions[r.id] && (!only || r.id === only));
   const [picked, setPicked] = useState<string[]>(open.map((r) => r.id));
-  const [files, setFiles] = useState<Record<string, string>>({});
+  const [files, setFiles] = useState<Record<string, File | null>>({});
   const [err, setErr] = useState("");
   const missing = picked.filter((id) => !files[id]);
 
@@ -92,11 +93,16 @@ export function SubmitChaptersModal({ onClose, only }: { onClose: () => void; on
     const ok = !!file && /\.(pdf|docx?)$/i.test(file.name);
     setErr(file && !ok ? "Only .pdf, .doc or .docx files are accepted." : "");
     if (file && !ok) input.value = "";
-    setFiles((f) => ({ ...f, [id]: ok ? file.name : "" }));
+    setFiles((f) => ({ ...f, [id]: ok ? file : null }));
   };
 
-  const submit = () => {
-    submitItems(Object.fromEntries(picked.map((id) => [id, files[id]])));
+  const submit = async () => {
+    try {
+      await Promise.all(picked.map((id) => saveFile(id, files[id]!)));
+    } catch {
+      return setErr(SAVE_ERROR);
+    }
+    submitItems(Object.fromEntries(picked.map((id) => [id, files[id]!.name])));
     say("Submitted to the Coordinator");
     onClose();
   };

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { Badge, Card, Hr, Intro, Row } from "./components";
 import { ADVISEES, CRITERIA, GROUP, RATINGS, RUBRIC, PANELISTS, fmtDay, fmtSchedule, SCORE_SAMPLES, type SampleId } from "./data";
+import { FileLinks } from "./files";
 import { useStore } from "./store";
 
 const WHO = "Group 01 · Antonio, Bacalso & Patagoc";
@@ -35,6 +36,21 @@ function useRev001() {
   return useStore().revisions.find((r) => r.id === "REV-001")!;
 }
 
+/* Submitted chapters, manuscript and the latest revision, with View and Download */
+function SubmittedFiles({ only }: { only?: string[] }) {
+  const { requirements, files, versions } = useStore();
+  const items = requirements.filter((r) => files[r.id] && (!only || only.includes(r.id)));
+  const revision = versions.find((v) => v.fileName);
+  return (
+    <div className="status-box">
+      <small>SUBMITTED FILES</small>
+      {items.length === 0 && !revision && <span className="note">The group has not attached a file yet.</span>}
+      {items.map((r) => <div key={r.id} className="filerow"><b>{r.name}</b><FileLinks id={r.id} name={files[r.id]} /></div>)}
+      {revision && <div className="filerow"><b>{revision.title}</b><FileLinks id={revision.id} name={revision.fileName} /></div>}
+    </div>
+  );
+}
+
 /* ================= Adviser ================= */
 export function AdviserHome() {
   const { adviserApproved, recommendation } = useStore();
@@ -64,6 +80,7 @@ export function AdviserReview() {
       <Intro eyebrow="ADVISER / REVIEW SUBMISSION" title="Review Group 01 manuscript" sub={WHO} />
       <Card title="Submission review" note="Review the sample document and any unresolved panel items." pad>
         <Row tall title={files["manuscript"] ?? "Final manuscript"} sub="Final package · Chapter 3 sampling method and criteria" status={manuscriptStatus(manuscript)} chev={false} />
+        <SubmittedFiles />
         <Row tall title="Revision verification" sub="REV-001 · Chapter 3" status={rev.status} chev={false} />
         <label className="field">Prepared recommendation<textarea value={text} onChange={(e) => setText(e.target.value)} /></label>
         <Row tall title="Adviser approval" sub="Approval status" status={approval(adviserApproved)} chev={false} />
@@ -146,6 +163,7 @@ export function DefensePacket() {
         <Row tall title="Compiled manuscript" sub={released ? files["manuscript"] ?? "Final manuscript" : "No manuscript submitted"} chev={false} />
         <Row tall title="Released version" sub={released ? `Submitted ${manuscript}` : "—"} chev={false} />
         <Row tall title="Oral defense" sub={fmtSchedule(defenseDate, defenseTime, venue)} chev={false} />
+        {released && <SubmittedFiles />}
         {released && (
           <div className="quote"><b>Manuscript preview · Chapter 3</b>
             <p>The CapLoop study uses purposive sampling to recruit BS Information Technology student representatives, advisers, and panel members familiar with the capstone workflow.</p>
@@ -165,6 +183,7 @@ export function PanelComment() {
     <>
       <Intro eyebrow="PANELIST / MANUSCRIPT REVIEW" title="Add chapter comment" sub={WHO} />
       <Card title="Chapter 3 · Methodology" note="Version 2 · Panelist A" pad>
+        <SubmittedFiles only={["ch3"]} />
         <b style={{ fontSize: 13 }}>Relevant excerpt</b>
         <div className="quote">Participants will be selected based on their experience of the capstone workflow.</div>
         <label className="field">Prepared feedback<textarea value={text} onChange={(e) => setText(e.target.value)} /></label>
@@ -192,6 +211,7 @@ export function VerifyRevision() {
           <p>Evidence: CapLoop_Chapter3_v3.pdf · Chapter 3 sampling approach and inclusion criteria.</p>
           <p>Student response: The sampling method and inclusion criteria are now in Chapter 3.</p>
         </div>
+        <SubmittedFiles only={["ch3"]} />
         <label className="field">Prepared return remarks<textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} /></label>
         <div className="actions">
           <button className="btn" disabled={rev.status === "Verified"} onClick={() => done("Verified", "Revision verified")}>Verify completed revision</button>
@@ -208,6 +228,7 @@ export function ScoreDefense() {
     <>
       <Intro eyebrow="PANELIST / FINAL DEFENSE" title="Score final defense" sub={WHO} />
       <Card title="Weighted rubric" note="Select or review a sample scoring sheet before submission." pad>
+        <SubmittedFiles only={["manuscript"]} />
         {RUBRIC.map((r) => <Row key={r.name} tall title={r.name} sub="Maximum score" status={`${r.max} pts`} chev={false} />)}
         <div className="actions">
           <Link className="btn" to="/panel/score/94">Review sample scores A</Link>
@@ -317,6 +338,7 @@ export function ApproveDefense() {
       <Card title="Oral-defense approval" pad>
         <div className="status-box"><small>PROJECT 1 STATUS</small><b style={{ fontSize: 14 }}>{defenseApproved ? "Defense approved" : submitted ? "All items submitted" : "Not submitted"}</b></div>
         <label className="field">Defense date<input type="date" min={today} value={date} disabled={defenseApproved} onChange={(e) => setDate(e.target.value)} /></label>
+        <SubmittedFiles />
         <b style={{ fontSize: 13 }}>Assign panel</b>
         {PANELISTS.map((p) => (
           <label key={p} className="check">
@@ -344,6 +366,7 @@ export function ApprovePrinting() {
       <Card title="Project 2 documentation" pad>
         <Row tall title="Final clearance" status={cleared ? "Issued" : "Not submitted"} chev={false} />
         <Row tall title="QA certificate" sub={qaFile || "The group uploads this from Final approval and clearance."} status={qaFile ? "Uploaded" : "Not submitted"} chev={false} />
+        {qaFile && <FileLinks id="qa" name={qaFile} />}
         <Row tall title="Archival copies" sub={copiesRecorded ? "5 of 5 recorded" : "0 of 5 recorded"} status={copiesRecorded ? "Recorded" : "Pending"} chev={false} />
         <Row tall title="Printing approval" status={printingApproved ? "Approved" : "Pending"} chev={false} />
         <div className="actions">
@@ -383,6 +406,7 @@ export function ReviewClearance() {
         <Row tall title="Defense verdict" sub="Recorded by panel" status={score ? "Pass with minor revisions" : "Awaiting evaluation"} chev={false} />
         <Row tall title="Adviser approval" sub="Submission review" status={approval(adviserApproved)} chev={false} />
         <Row tall title="Panelist approval" sub="Verified revision and evaluation" status={approval(panelApproved)} chev={false} />
+        <SubmittedFiles only={["manuscript"]} />
         <b style={{ fontSize: 13 }}>Documentation check</b>
         <div className="quote">Archival PDF, defense evaluation record, and adviser/panel sign-offs.</div>
         <div className="actions">

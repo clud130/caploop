@@ -197,3 +197,6 @@ a.row, button.row { cursor: pointer; }
 .attach { display: flex; flex-direction: column; gap: 6px; }
 .attach input[type="file"] { font-size: 13px; margin-left: 24px; max-width: 100%; }
 .filename { display: block; color: var(--muted); }
+.files { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; font-size: 13px; word-break: break-word; }
+.files a { text-decoration: underline; }
+.filerow { display: flex; flex-direction: column; gap: 3px; padding: 5px 0; font-size: 13px; }
