@@ -14,6 +14,7 @@ interface State {
   submitted: boolean; // true once every posted item is submitted
   requirements: Requirement[]; // chapters + manuscript posted by the Coordinator
   submissions: Record<string, string | null>; // requirement id -> date submitted
+  files: Record<string, string>; // requirement id -> attached file name
   revisions: Revision[];
   versions: Version[];
   notices: Notice[];
@@ -39,6 +40,7 @@ const initial: State = {
   submitted: false,
   requirements: INITIAL_REQUIREMENTS,
   submissions: {},
+  files: {},
   revisions: INITIAL_REVISIONS,
   versions: INITIAL_VERSIONS,
   notices: INITIAL_NOTICES,
@@ -63,8 +65,7 @@ type Decisions = Pick<State, "defenseDate" | "panel" | "defenseTime" | "venue" |
 interface Store extends State {
   signIn: (role?: string) => void;
   signOut: () => void;
-  submitChapters: () => void;
-  submitItems: (ids: string[]) => void;
+  submitItems: (files: Record<string, string>) => void;
   editRequirement: (id: string, deadline: string) => void;
   postRequirements: (ids: string[]) => string | null; // returns an error message, or null when posted
   setRevision: (id: string, status: RevisionStatus) => void;
@@ -101,29 +102,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     window.setTimeout(() => setToast(null), 2400);
   };
 
-  const submitAll = () => {
-    const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-    setS((p) => {
-      const submissions = { ...p.submissions };
-      p.requirements.filter((r) => r.posted).forEach((r) => { submissions[r.id] = today; });
-      return { ...p, submissions, submitted: p.requirements.every((r) => r.posted && submissions[r.id]) };
-    });
-  };
-
   const value = useMemo<Store>(() => ({
     ...s,
     toast,
     say,
     signIn: (role = "Student") => setS((p) => ({ ...p, signedIn: true, role })),
     signOut: () => setS((p) => ({ ...p, signedIn: false })),
-    submitChapters: () => submitAll(),
-    submitItems: (ids) =>
+    submitItems: (attached) =>
       setS((p) => {
         const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
         const submissions = { ...p.submissions };
-        ids.forEach((id) => { submissions[id] = today; });
+        Object.keys(attached).forEach((id) => { submissions[id] = today; });
         const submitted = p.requirements.every((r) => r.posted && submissions[r.id]);
-        return { ...p, submissions, submitted };
+        return { ...p, submissions, submitted, files: { ...p.files, ...attached } };
       }),
     editRequirement: (id, deadline) =>
       setS((p) => ({ ...p, requirements: p.requirements.map((r) => (r.id === id ? { ...r, deadline } : r)) })),

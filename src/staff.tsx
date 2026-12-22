@@ -55,7 +55,7 @@ export function AdviserHome() {
 }
 
 export function AdviserReview() {
-  const { adviserApproved, recommendation, decide, say } = useStore();
+  const { files, adviserApproved, recommendation, decide, say } = useStore();
   const manuscript = useManuscript();
   const rev = useRev001();
   const [text, setText] = useState(recommendation || "Confirm that inclusion criteria are cited in the final archival copy.");
@@ -63,7 +63,7 @@ export function AdviserReview() {
     <>
       <Intro eyebrow="ADVISER / REVIEW SUBMISSION" title="Review Group 01 manuscript" sub={WHO} />
       <Card title="Submission review" note="Review the sample document and any unresolved panel items." pad>
-        <Row tall title="CapLoop_Final_Manuscript.pdf" sub="Final package · Chapter 3 sampling method and criteria" status={manuscriptStatus(manuscript)} chev={false} />
+        <Row tall title={files["manuscript"] ?? "Final manuscript"} sub="Final package · Chapter 3 sampling method and criteria" status={manuscriptStatus(manuscript)} chev={false} />
         <Row tall title="Revision verification" sub="REV-001 · Chapter 3" status={rev.status} chev={false} />
         <label className="field">Prepared recommendation<textarea value={text} onChange={(e) => setText(e.target.value)} /></label>
         <Row tall title="Adviser approval" sub="Approval status" status={approval(adviserApproved)} chev={false} />
@@ -134,7 +134,7 @@ export function PanelistHome() {
 }
 
 export function DefensePacket() {
-  const { submitted, defenseApproved, defenseDate, defenseTime, venue } = useStore();
+  const { files, submitted, defenseApproved, defenseDate, defenseTime, venue } = useStore();
   const manuscript = useManuscript();
   const released = defenseApproved && !!manuscript;
   return (
@@ -143,7 +143,7 @@ export function DefensePacket() {
       <Card title="Assigned manuscript" pad>
         <div className="status-box"><small>PROJECT 1 STATUS</small><b style={{ fontSize: 14 }}>{submitted ? "All items submitted" : "Not submitted"}</b></div>
         {!released && <div className="quote"><b>Paper not available yet</b><p>The Coordinator releases the paper after the Chairperson approves the defense and announces the panel.</p></div>}
-        <Row tall title="Compiled manuscript" sub={released ? "CapLoop_Final_Manuscript.pdf" : "No manuscript submitted"} chev={false} />
+        <Row tall title="Compiled manuscript" sub={released ? files["manuscript"] ?? "Final manuscript" : "No manuscript submitted"} chev={false} />
         <Row tall title="Released version" sub={released ? `Submitted ${manuscript}` : "—"} chev={false} />
         <Row tall title="Oral defense" sub={fmtSchedule(defenseDate, defenseTime, venue)} chev={false} />
         {released && (

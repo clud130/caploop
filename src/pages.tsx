@@ -495,7 +495,8 @@ export function Login() {
 
 /* ---------- Student: submissions (chapters 1–5 and manuscript) ---------- */
 export function Submissions() {
-  const { requirements, submissions, submitItems, say } = useStore();
+  const { requirements, submissions, files } = useStore();
+  const [adding, setAdding] = useState<string | null>(null);
   const statusOf = (r: (typeof requirements)[number]) =>
     submissions[r.id] ? "Submitted"
     : !r.posted ? "Not posted"
@@ -509,7 +510,7 @@ export function Submissions() {
       </Intro>
       <Card title="Chapters and manuscript" note="Submit each item before its deadline." pad>
         <table className="tbl">
-          <thead><tr><th>Item</th><th>Status</th><th>Deadline</th><th>Last submitted</th><th /></tr></thead>
+          <thead><tr><th>Item</th><th>Status</th><th>Deadline</th><th>Last submitted</th><th>File</th><th /></tr></thead>
           <tbody>
             {requirements.map((r) => {
               const st = statusOf(r);
@@ -519,11 +520,12 @@ export function Submissions() {
                   <td><Badge status={st} /></td>
                   <td>{r.posted ? fmtDeadline(r.deadline) : "—"}</td>
                   <td>{submissions[r.id] ?? "—"}</td>
+                  <td>{files[r.id] ?? "—"}</td>
                   <td>
                     {submissions[r.id]
                       ? <Link className="lnk" to="/documents">View</Link>
                       : r.posted
-                        ? <button className="lnk" onClick={() => { submitItems([r.id]); say(`${r.name} submitted`); }}>Submit</button>
+                        ? <button className="lnk" onClick={() => setAdding(r.id)}>Attach and submit</button>
                         : <span className="note">Waiting for Coordinator</span>}
                   </td>
                 </tr>
@@ -532,13 +534,14 @@ export function Submissions() {
           </tbody>
         </table>
       </Card>
+      {adding && <SubmitChaptersModal only={adding} onClose={() => setAdding(null)} />}
     </>
   );
 }
 
 /* ---------- Coordinator: post chapters, manuscript and deadlines ---------- */
 export function Requirements() {
-  const { requirements, submissions, editRequirement, postRequirements, say } = useStore();
+  const { requirements, submissions, files, editRequirement, postRequirements, say } = useStore();
   const [err, setErr] = useState("");
   const drafts = requirements.filter((r) => !r.posted).map((r) => r.id);
   const post = (ids: string[], msg: string) => {
@@ -561,7 +564,7 @@ export function Requirements() {
                   <input type="datetime-local" aria-label={`Deadline for ${r.name}`} value={r.deadline}
                     onChange={(e) => editRequirement(r.id, e.target.value)} />
                 </td>
-                <td>{submissions[r.id] ? `Submitted ${submissions[r.id]}` : r.posted ? "Waiting" : "—"}</td>
+                <td>{submissions[r.id] ? `Submitted ${submissions[r.id]}` : r.posted ? "Waiting" : "—"}{files[r.id] && <small className="filename">{files[r.id]}</small>}</td>
                 <td>
                   <button className="lnk" onClick={() => post([r.id], r.posted ? "Deadline updated" : `${r.name} posted`)}>
                     {r.posted ? "Update" : "Post"}
