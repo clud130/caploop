@@ -38,4 +38,5 @@ docker compose up --build -d
 - `src/data.ts` sample records
 - `src/store.tsx` app state + localStorage
 - `src/components.tsx` shell and shared UI
-- `src/pages.tsx` screens
+- `src/pages.tsx` Student and Coordinator screens
+- `src/staff.tsx` Adviser, Panelist and Chairperson screens

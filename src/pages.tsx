@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Badge, Card, Hr, Intro, Row, SubmitChaptersModal } from "./components";
-import { FORMS, GROUP, STAGES, STAGE_ROUTE, WEEKLY, fmtDeadline } from "./data";
+import { FORMS, GROUP, STAGES, STAGE_ROUTE, WEEKLY, fmtDay, fmtDeadline, fmtSchedule } from "./data";
 import { useStore } from "./store";
+import { AdviserHome, ChairHome, PanelistHome } from "./staff";
 
 function SubmitButton({ label = "Submit Chapters 1–5" }: { label?: string }) {
   const [open, setOpen] = useState(false);
@@ -114,13 +115,18 @@ export function Lifecycle() {
 
 /* ---------- Documents ---------- */
 export function Documents() {
-  const { submitted } = useStore();
+  const { submitted, recommendation, defenseDate, defenseTime, venue, panel } = useStore();
   const nav = useNavigate();
   return (
     <>
       <Intro eyebrow="MANUSCRIPTS & FORMS" title="Documents" sub="Forms and manuscript versions kept for your group.">
         <Link className="btn" to="/upload">Upload revision</Link>
       </Intro>
+      {defenseDate && (
+        <Card title="Oral defense" pad>
+          <Row tall title={fmtSchedule(defenseDate, defenseTime, venue)} sub={panel.join(", ")} status={venue ? "Scheduled" : "Tentative"} chev={false} />
+        </Card>
+      )}
       <Card title="Project 1 submission" note="Submit five chapter drafts and the compiled manuscript for Coordinator review." pad>
         <div className="status-box"><small>PROJECT 1 STATUS</small><b style={{ fontSize: 14 }}>{submitted ? "All items submitted" : "Not submitted"}</b></div>
         <div className="actions">{!submitted && <SubmitButton />}<button className="btn secondary" onClick={() => nav("/submissions")}>View submission status</button></div>
@@ -130,7 +136,7 @@ export function Documents() {
           <Card title="Manuscript repository" note="All versions are kept in order with chapter references." pad>
             <Row tall title="CapLoop manuscript" sub="Chapters 1–5 · Group 01" to="/versions" />
             <div><Link className="btn secondary" to="/versions">Open version history</Link></div>
-            <p className="note"><b>Adviser recommendation:</b> No recommendation posted.</p>
+            <p className="note"><b>Adviser recommendation:</b> {recommendation || "No recommendation posted."}</p>
           </Card>
         </div>
         <div className="col">
@@ -314,6 +320,7 @@ export function Analytics() {
 
 /* ---------- Rubrics / Clearance ---------- */
 export function Rubrics() {
+  const { score } = useStore();
   return (
     <>
       <Intro eyebrow="DEFENSE RESULTS" title="Evaluation rubrics" sub="Defense results and panel comments." />
@@ -322,23 +329,38 @@ export function Rubrics() {
         <Hr />
         <Row tall title="Presentation rating" sub="Averaged across panelists" status="Completed" chev={false} />
         <Hr />
-        <Row tall title="Final defense" sub="Release after panel evaluation" status="Awaiting evaluation" chev={false} />
+        <Row tall title="Final defense" sub={score ? `Weighted total ${score} / 100 · Pass with minor revisions` : "Release after panel evaluation"} status={score ? "Completed" : "Awaiting evaluation"} chev={false} />
       </Card>
     </>
   );
 }
 
 export function Clearance() {
+  const { score, cleared, printingApproved, qaFile, decide, say } = useStore();
+  const [err, setErr] = useState("");
   const items = [
-    ["Quality assurance certificate", "Attach to the manuscript", "Pending"],
-    ["Final defense", "Panel evaluation", "Pending"],
-    ["Approval for manuscript", "Adviser, panel, and chair review", "Not submitted"],
-    ["Hardbound copies", "Five copies", "Not submitted"],
+    ["Quality assurance certificate", qaFile || "Attach to the manuscript", qaFile ? "Uploaded" : "Pending"],
+    ["Final defense", "Panel evaluation", score ? "Completed" : "Pending"],
+    ["Approval for manuscript", "Adviser, panel, and chair review", cleared ? "Approved" : "Not submitted"],
+    ["Hardbound copies", "Five copies", printingApproved ? "Approved" : "Not submitted"],
   ];
   return (
     <>
       <Intro eyebrow="PROJECT 2" title="Final approval and clearance" sub="Requirements and sign-offs." />
       <Card pad>{items.map(([t, s, st], i) => <div key={t}>{i > 0 && <Hr />}<Row tall title={t} sub={s} status={st} chev={false} /></div>)}</Card>
+      <Card title="Quality assurance certificate" note="Upload the signed certificate as a PDF." pad>
+        <label className="field">Certificate file
+          <input type="file" accept=".pdf" onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            if (!/\.pdf$/i.test(file.name)) return setErr("Only .pdf files are accepted.");
+            setErr("");
+            decide({ qaFile: file.name }, "QA certificate uploaded", file.name, "/chair/printing", "Chairperson");
+            say("Certificate uploaded");
+          }} />
+        </label>
+        {err && <p className="err">{err}</p>}
+      </Card>
     </>
   );
 }
@@ -363,12 +385,14 @@ export function Amendment() {
 
 /* ---------- Notifications / Profile / Settings ---------- */
 export function Notifications() {
-  const { notices, markRead } = useStore();
+  const { notices: all, markRead, role } = useStore();
+  const notices = all.filter((n) => (n.role ?? "Student") === role);
   const nav = useNavigate();
   return (
     <>
       <Intro eyebrow="ALERTS" title="Notifications" sub="Review recent project alerts." />
       <Card pad>
+        {notices.length === 0 && <p className="note">No notifications yet.</p>}
         {notices.map((n, i) => (
           <div key={n.id}>{i > 0 && <Hr />}
             <Row tall title={n.title} sub={n.detail} status={n.read ? undefined : "New"} onClick={() => { markRead(n.id); nav(n.to); }} />
@@ -380,6 +404,18 @@ export function Notifications() {
 }
 
 export function Profile() {
+  const { role } = useStore();
+  if (role !== "Student") {
+    return (
+      <>
+        <Intro eyebrow="YOUR ACCOUNT" title="Profile" sub="MSU-Naawan institutional profile." />
+        <Card title={role} note="Sample staff account" pad>
+          <Row tall title="Institution" sub="Mindanao State University at Naawan" chev={false} />
+          <Row tall title="Settings" sub="Switch role, platform, or sign out" to="/settings" />
+        </Card>
+      </>
+    );
+  }
   return (
     <>
       <Intro eyebrow="YOUR ACCOUNT" title="Profile" sub="MSU-Naawan institutional profile." />
@@ -392,6 +428,7 @@ export function Profile() {
         </div>
         <div className="col">
           <Card title="Workspace links" pad>
+            <Row tall title="Submissions" sub="Chapters 1–5 and manuscript" to="/submissions" /><Hr />
             <Row tall title="Evaluation rubrics" sub="Defense results and panel comments" to="/rubrics" /><Hr />
             <Row tall title="Final approval and clearance" sub="Requirements and sign-offs" to="/clearance" /><Hr />
             <Row tall title="Capstone lifecycle" sub="Group milestones" to="/lifecycle" /><Hr />
@@ -404,7 +441,7 @@ export function Profile() {
 }
 
 export function Settings() {
-  const { toggleMobile, mobilePreview, signOut, reset, say } = useStore();
+  const { platform, setPlatform, signOut, reset, say } = useStore();
   const nav = useNavigate();
   return (
     <>
@@ -413,7 +450,7 @@ export function Settings() {
         <Row tall title="Profile" sub="View your institutional information" to="/profile" /><Hr />
         <Row tall title="Notifications" sub="Review recent project alerts" to="/notifications" /><Hr />
         <Row tall title="Switch role" sub="Open a sample staff workspace" to="/roles" /><Hr />
-        <Row tall title="Other platform" sub="Continue this session on the other screen size" onClick={toggleMobile} status={mobilePreview ? "Mobile" : "Web"} /><Hr />
+        <Row tall title="Other platform" sub="Switch between Web, Desktop and Mobile" onClick={() => setPlatform(platform === "web" ? "desktop" : platform === "desktop" ? "mobile" : "web")} status={platform === "web" ? "Web" : platform === "desktop" ? "Desktop" : "Mobile"} /><Hr />
         <Row tall title="Reset demo data" sub="Restore the sample records" onClick={() => { reset(); say("Demo data reset"); }} /><Hr />
         <Row tall title="Sign out" sub="Return to institutional sign-in" onClick={() => { signOut(); nav("/login"); }} />
       </Card>
@@ -544,24 +581,52 @@ export function Requirements() {
   );
 }
 
+export function Schedule() {
+  const { defenseApproved, defenseDate, defenseTime, venue, panel, decide, say } = useStore();
+  const [time, setTime] = useState(defenseTime);
+  const [room, setRoom] = useState(venue);
+  return (
+    <>
+      <Intro eyebrow="COORDINATOR" title="Defense schedule" sub="Set the time and venue after the Chairperson schedules the date and assigns the panel." />
+      <Card title="Group 01 oral defense" pad>
+        {!defenseApproved && <p className="note">Waiting for the Chairperson to approve the defense.</p>}
+        <Row tall title="Date" sub={fmtDay(defenseDate)} chev={false} />
+        <Row tall title="Panel" sub={panel.join(", ") || "Not assigned"} chev={false} />
+        <label className="field">Time<input type="time" value={time} disabled={!defenseApproved} onChange={(e) => setTime(e.target.value)} /></label>
+        <label className="field">Venue<input type="text" value={room} disabled={!defenseApproved} placeholder="IT Laboratory" onChange={(e) => setRoom(e.target.value)} /></label>
+        <div className="actions">
+          <button className="btn" disabled={!defenseApproved || !time || !room.trim()}
+            onClick={() => { decide({ defenseTime: time, venue: room.trim() }, "Defense schedule set", fmtSchedule(defenseDate, time, room.trim()), "/documents"); say("Schedule saved"); }}>
+            Save schedule
+          </button>
+        </div>
+      </Card>
+    </>
+  );
+}
+
 export function Home() {
   const { role } = useStore();
+  if (role === "Adviser") return <AdviserHome />;
+  if (role === "Panelist") return <PanelistHome />;
+  if (role === "Chairperson") return <ChairHome />;
   return role === "Coordinator" ? <Requirements /> : <Dashboard />;
 }
 
 export function Roles() {
-  const { signIn, say } = useStore();
+  const { signIn, signOut } = useStore();
   const nav = useNavigate();
   return (
     <>
-      <Intro eyebrow="PROTOTYPE" title="Switch role" sub="The Student and Coordinator workspaces are built so far." />
+      <Intro eyebrow="PROTOTYPE" title="Switch role" sub="Open a sample workspace for each role." />
       <Card pad>
         {["Student", "Adviser", "Panelist", "Coordinator", "Chairperson"].map((r, i) => (
           <div key={r}>{i > 0 && <Hr />}
-            <Row tall title={r} sub={r === "Student" || r === "Coordinator" ? "Available" : "Not built yet"} onClick={() => { if (r === "Student" || r === "Coordinator") { signIn(r); nav("/"); } else say(`${r} workspace is not built yet`); }} />
+            <Row tall title={r} sub="Available" onClick={() => { signIn(r); nav("/"); }} />
           </div>
         ))}
       </Card>
+      <div className="actions"><button className="btn secondary" onClick={() => { signOut(); nav("/login"); }}>Sign out</button></div>
     </>
   );
 }

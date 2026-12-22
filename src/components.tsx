@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
-import { badgeTone, useStore } from "./store";
+import { badgeTone, useStore, type Platform } from "./store";
 
 /* ---------- icons (stroke icons drawn inline; replace with Figma exports if you prefer) ---------- */
 const PATHS: Record<string, string> = {
@@ -15,6 +15,7 @@ const PATHS: Record<string, string> = {
   alerts: "M6 9a6 6 0 1112 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 004 0",
   profile: "M12 12a4 4 0 100-8 4 4 0 000 8M4 21a8 8 0 0116 0",
   settings: "M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M6 15v4",
+  swap: "M4 8h15l-4-4M20 16H5l4 4",
   signout: "M9 4H5v16h4M16 8l4 4-4 4M20 12H9",
 };
 
@@ -106,10 +107,19 @@ export function SubmitChaptersModal({ onClose }: { onClose: () => void }) {
 }
 
 /* ---------- app shell ---------- */
+export const isStaff = (role: string) => ["Adviser", "Panelist", "Chairperson"].includes(role);
+
 const COORDINATOR_NAV = [
   ["/", "Chapters and manuscript", "docs"],
+  ["/coordinator/schedule", "Defense schedule", "lifecycle"],
   ["/profile", "Profile", "profile"],
   ["/settings", "Settings", "settings"],
+] as const;
+
+const STAFF_NAV = [
+  ["/", "Workspace", "home"],
+  ["/notifications", "Notifications", "alerts"],
+  ["/roles", "Switch role", "swap"],
 ] as const;
 
 const NAV = [
@@ -127,42 +137,107 @@ const NAV = [
   ["/settings", "Settings", "settings"],
 ] as const;
 
+/* mobile bottom tabs: [route, label, icon] */
+const TABS: Record<string, readonly (readonly [string, string, string])[]> = {
+  Student: [["/", "Home", "home"], ["/documents", "Documents", "docs"], ["/feedback", "Revisions", "feedback"], ["/analytics", "Analytics", "analytics"], ["/profile", "Profile", "profile"]],
+  Coordinator: [["/", "Chapters", "docs"], ["/coordinator/schedule", "Schedule", "lifecycle"], ["/profile", "Profile", "profile"], ["/settings", "Settings", "settings"]],
+  Staff: [["/", "Workspace", "home"], ["/notifications", "Alerts", "alerts"], ["/roles", "Switch role", "swap"]],
+};
+
+const PLATFORMS: [Platform, string][] = [["web", "Web"], ["desktop", "Desktop"], ["mobile", "Mobile"]];
+
+function useNarrow() {
+  const query = "(max-width: 700px)";
+  const [narrow, setNarrow] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const m = window.matchMedia(query);
+    const on = () => setNarrow(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return narrow;
+}
+
+const Seal = () => (
+  <div className="seal">MSU<img src={`${import.meta.env.BASE_URL}assets/seal.png`} alt="" onError={(e) => (e.currentTarget.style.display = "none")} /></div>
+);
+
 export function Shell() {
-  const { mobilePreview, toggleMobile, signOut, toast, notices, role } = useStore();
+  const { platform, setPlatform, signOut, toast, notices, role } = useStore();
+  const narrow = useNarrow();
+  const view: Platform = narrow ? "mobile" : platform;
   const coordinator = role === "Coordinator";
+  const staff = isStaff(role);
   const nav = useNavigate();
-  const unread = notices.filter((n) => !n.read).length;
+  const unread = notices.filter((n) => !n.read && (n.role ?? "Student") === role).length;
+  const links = coordinator ? COORDINATOR_NAV : staff ? STAFF_NAV : NAV;
+  const leave = () => { signOut(); nav("/login"); };
+
+  const switcher = !narrow && (
+    <div className="platforms" role="group" aria-label="Platform">
+      {PLATFORMS.map(([id, label]) => <button key={id} aria-pressed={view === id} onClick={() => setPlatform(id)}>{label}</button>)}
+    </div>
+  );
 
   const body = (
-    <div className={`shell ${mobilePreview ? "compact" : ""}`}>
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="seal">MSU<img src={`${import.meta.env.BASE_URL}assets/seal.png`} alt="" onError={(e) => (e.currentTarget.style.display = "none")} /></div>
-          <div><b>CapLoop</b><small>MSU-Naawan</small></div>
-        </div>
-        <div className="ws-label">{coordinator ? "COORDINATOR WORKSPACE" : "STUDENT WORKSPACE"}</div>
-        {(coordinator ? COORDINATOR_NAV : NAV).map(([to, label, icon]) => (
-          <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => `nav ${isActive ? "active" : ""}`}>
-            <Icon name={icon} />{label}
-          </NavLink>
-        ))}
-        <div className="spacer" />
-        <button className="nav" style={{ border: 0, background: "none", textAlign: "left" }} onClick={() => { signOut(); nav("/login"); }}>
-          <Icon name="signout" />Sign out
-        </button>
-      </aside>
+    <div className={`shell ${view}`}>
+      {view !== "mobile" && (
+        <aside className="sidebar">
+          <div className="brand">
+            <Seal />
+            <div>{view === "web" && <b>CapLoop</b>}<small>MSU-Naawan</small></div>
+          </div>
+          {view === "web" && <div className="ws-label">{coordinator ? "COORDINATOR WORKSPACE" : staff ? "STAFF WORKSPACE" : "STUDENT WORKSPACE"}</div>}
+          {links.map(([to, label, icon]) => (
+            <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => `nav ${isActive ? "active" : ""}`}>
+              <Icon name={icon} />{label}
+            </NavLink>
+          ))}
+          <div className="spacer" />
+          {view === "desktop" && <div className="view-label">{role} view<small>Capstone lifecycle management</small></div>}
+          <button className="nav" style={{ border: 0, background: "none", textAlign: "left" }} onClick={leave}>
+            <Icon name="signout" />Sign out
+          </button>
+        </aside>
+      )}
       <div className="workspace">
         <header className="appbar">
-          <div className="id"><b>Capstone workspace</b><small>MSU-Naawan / Academic workspace</small></div>
-          <button className="appbtn" onClick={toggleMobile}><span>{mobilePreview ? "Web" : "Mobile"}</span>{mobilePreview ? "🖥" : "📱"}</button>
-          <button className="appbtn" onClick={() => nav("/notifications")}><Icon name="alerts" size={18} /><span>Notifications{unread ? ` (${unread})` : ""}</span></button>
-          <button className="appbtn" onClick={() => nav("/roles")}><span>Switch role</span>⇄</button>
+          {view === "mobile"
+            ? <div className="id brand"><Seal /><div><b>CapLoop</b><small>MSU-Naawan</small></div></div>
+            : <div className="id"><b>Capstone workspace</b><small>MSU-Naawan / {staff ? role : "Academic workspace"}</small></div>}
+          {switcher}
+          <button className="appbtn" aria-label="Notifications" onClick={() => nav("/notifications")}>
+            <Icon name="alerts" size={18} />{view !== "mobile" && <span>Notifications{unread ? ` (${unread})` : ""}</span>}
+          </button>
+          {view !== "mobile" && <button className="appbtn" onClick={() => nav("/roles")}><span>Switch role</span>⇄</button>}
         </header>
         <div className="scroll"><main className="content"><Outlet /></main></div>
+        {view === "mobile" && (
+          <nav className="tabbar">
+            {TABS[coordinator ? "Coordinator" : staff ? "Staff" : "Student"].map(([to, label, icon]) => (
+              <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => `tab ${isActive ? "active" : ""}`}>
+                <Icon name={icon} size={18} />{label}
+              </NavLink>
+            ))}
+          </nav>
+        )}
       </div>
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   );
 
-  return mobilePreview ? <div className="phone"><div className="frame">{body}</div></div> : body;
+  if (view === "desktop") {
+    return (
+      <div className="window">
+        <div className="titlebar">
+          <b>CapLoop Desktop{role === "Panelist" ? " · Defense console" : ""}</b>
+          <span aria-hidden>—</span><span aria-hidden>□</span>
+          <button aria-label="Close desktop view" onClick={() => setPlatform("web")}>✕</button>
+        </div>
+        {body}
+      </div>
+    );
+  }
+  if (view === "mobile" && !narrow) return <div className="phone"><div className="frame">{body}</div></div>;
+  return body;
 }

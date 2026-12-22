@@ -27,6 +27,7 @@ export interface Notice {
   detail: string;
   to: string;
   read: boolean;
+  role?: string; // who sees it; Student when empty
 }
 
 export const STAGES = [
@@ -101,3 +102,38 @@ export const fmtDeadline = (iso: string) =>
   iso
     ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })
     : "—";
+
+/* ---------- Staff workspaces (Adviser, Panelist, Chairperson) ---------- */
+export const PANELISTS = ["Panelist A", "Panelist B", "Panelist C", "Panelist D"];
+
+export const fmtDay = (iso: string) =>
+  iso ? new Date(`${iso}T00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "Date not set";
+
+export const fmtSchedule = (date: string, time: string, venue: string) =>
+  date ? `${fmtDay(date)} · ${time || "time to follow"} · ${venue || "venue to follow"}` : "Not scheduled yet";
+
+export const SCORE_SAMPLES = {
+  "94": [38, 28, 28],
+  "96": [39, 28, 29],
+} as const;
+
+export type SampleId = keyof typeof SCORE_SAMPLES;
+
+export const RUBRIC = [
+  { name: "Manuscript quality", note: "Methods and supporting evidence", max: 40 },
+  { name: "Presentation", note: "Clarity and delivery", max: 30 },
+  { name: "Technical defense", note: "Accuracy and responses to questions", max: 30 },
+];
+
+export const RATINGS = [20, 50, 70, 90, 100];
+
+export const CRITERIA = {
+  Manuscript: ["Chapter 2 Related literature", "Chapter 3 Methodology", "Chapters 4–5 Diagrams", "Data dictionary"],
+  Presentation: ["Content mastery", "Organization", "Visual skills", "Delivery", "Response to questions"],
+};
+
+export const ADVISEES = [
+  { group: "Group 1", title: "[Sample] Project title", pct: 40, forms: ["Approved", "Approved", "Pending"] },
+  { group: "Group 2", title: "[Sample] Project title", pct: 65, forms: ["Approved", "Approved", "Pending"] },
+  { group: "Group 3", title: "[Sample] Project title", pct: 85, forms: ["Approved", "Approved", "Pending"] },
+];
