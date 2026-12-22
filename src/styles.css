@@ -191,3 +191,9 @@ a.row, button.row { cursor: pointer; }
 /* the hero's "Stage 4 of 6" line must not pick up the lifecycle tile style */
 .hero .stage { background: none; padding: 0; flex: none; }
 .shell.mobile .toast { bottom: 96px; }
+
+/* ---------- attachments ---------- */
+.modal { max-height: 100%; overflow-y: auto; }
+.attach { display: flex; flex-direction: column; gap: 6px; }
+.attach input[type="file"] { font-size: 13px; margin-left: 24px; max-width: 100%; }
+.filename { display: block; color: var(--muted); }

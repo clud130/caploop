@@ -78,28 +78,49 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   );
 }
 
-/* ---------- Submit chapters overlay: only items the Coordinator has posted can be submitted ---------- */
-export function SubmitChaptersModal({ onClose }: { onClose: () => void }) {
+/* ---------- Submit chapters overlay: only posted items, each with its own file ---------- */
+export function SubmitChaptersModal({ onClose, only }: { onClose: () => void; only?: string }) {
   const { requirements, submissions, submitItems, say } = useStore();
-  const open = requirements.filter((r) => r.posted && !submissions[r.id]);
+  const open = requirements.filter((r) => r.posted && !submissions[r.id] && (!only || r.id === only));
   const [picked, setPicked] = useState<string[]>(open.map((r) => r.id));
+  const [files, setFiles] = useState<Record<string, string>>({});
+  const [err, setErr] = useState("");
+  const missing = picked.filter((id) => !files[id]);
+
+  const attach = (id: string, input: HTMLInputElement) => {
+    const file = input.files?.[0];
+    const ok = !!file && /\.(pdf|docx?)$/i.test(file.name);
+    setErr(file && !ok ? "Only .pdf, .doc or .docx files are accepted." : "");
+    if (file && !ok) input.value = "";
+    setFiles((f) => ({ ...f, [id]: ok ? file.name : "" }));
+  };
+
+  const submit = () => {
+    submitItems(Object.fromEntries(picked.map((id) => [id, files[id]])));
+    say("Submitted to the Coordinator");
+    onClose();
+  };
 
   return (
     <Modal title="Submit chapters and manuscript" onClose={onClose}>
-      <p className="note">Choose what to send to the Coordinator. Only items posted by the Coordinator can be submitted.</p>
+      <p className="note">Attach a PDF or Word file for each item you send to the Coordinator.</p>
       {open.length === 0 && <p className="note">Nothing is waiting for submission right now.</p>}
       {open.map((r) => (
-        <label key={r.id} className="check">
-          <input type="checkbox" checked={picked.includes(r.id)}
-            onChange={(e) => setPicked(e.target.checked ? [...picked, r.id] : picked.filter((x) => x !== r.id))} />
-          {r.name}
-        </label>
+        <div key={r.id} className="attach">
+          <label className="check">
+            <input type="checkbox" checked={picked.includes(r.id)}
+              onChange={(e) => setPicked(e.target.checked ? [...picked, r.id] : picked.filter((x) => x !== r.id))} />
+            {r.name}
+          </label>
+          <input type="file" accept=".pdf,.doc,.docx" aria-label={`File for ${r.name}`} hidden={!picked.includes(r.id)}
+            onChange={(e) => attach(r.id, e.target)} />
+        </div>
       ))}
-      {open.length > 0 && picked.length === 0 && <p className="err">Select at least one item to submit.</p>}
+      {err && <p className="err">{err}</p>}
+      {open.length > 0 && picked.length === 0 && <p className="note">Select at least one item to submit.</p>}
+      {missing.length > 0 && <p className="note">Attach a file for every selected item.</p>}
       <div className="actions">
-        <button className="btn" disabled={picked.length === 0} onClick={() => { submitItems(picked); say("Submitted to the Coordinator"); onClose(); }}>
-          Submit
-        </button>
+        <button className="btn" disabled={picked.length === 0 || missing.length > 0} onClick={submit}>Submit</button>
         <button className="btn secondary" onClick={onClose}>Close</button>
       </div>
     </Modal>
