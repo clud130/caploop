@@ -426,20 +426,31 @@ export function Login() {
   const { signIn } = useStore();
   const nav = useNavigate();
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [show, setShow] = useState(false);
   const [err, setErr] = useState("");
   return (
     <div className="center">
       <form className="login" onSubmit={(e) => {
         e.preventDefault();
         if (!/^\S+@\S+\.\S+$/.test(email)) return setErr("Enter your institutional email.");
+        if (!password) return setErr("Enter your password.");
+        if (password.length < 8) return setErr("Password must be at least 8 characters.");
+        setErr("");
         signIn("Student"); nav("/");
       }}>
         <div className="brand"><div className="seal">MSU<img src={`${import.meta.env.BASE_URL}assets/seal.png`} alt="" onError={(e) => (e.currentTarget.style.display = "none")} /></div><div><b>CapLoop</b><small style={{ color: "#244bd8" }}>MSU-Naawan</small></div></div>
         <h2 style={{ margin: 0 }}>Institutional sign-in</h2>
-        <label className="field">Email<input type="text" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@msunaawan.edu.ph" /></label>
+        <label className="field">Institutional email<input type="text" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@msunaawan.edu.ph" autoComplete="username" /></label>
+        <label className="field">Password
+          <span className="pw">
+            <input type={show ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Enter your password" autoComplete="current-password" />
+            <button type="button" className="lnk" onClick={() => setShow(!show)}>{show ? "Hide" : "Show"}</button>
+          </span>
+        </label>
         {err && <p className="err">{err}</p>}
         <button className="btn" type="submit">Sign in</button>
-        <p className="note">Prototype: any email-shaped value signs you in. Real authentication needs the backend.</p>
+        <p className="note">Prototype: any email-shaped value and a password of 8 or more characters signs you in. Real authentication needs the backend.</p>
       </form>
     </div>
   );
