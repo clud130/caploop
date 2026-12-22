@@ -1,10 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   INITIAL_NOTICES, INITIAL_REQUIREMENTS, INITIAL_REVISIONS, INITIAL_VERSIONS, fmtDeadline,
-  type Notice, type Requirement, type Revision, type RevisionStatus, type Version,
+  type Notice, type Requirement, type SampleId, type Revision, type RevisionStatus, type Version,
 } from "./data";
 
 const KEY = "caploop-state-v2";
+
+export type Platform = "web" | "desktop" | "mobile";
 
 interface State {
   signedIn: boolean;
@@ -15,7 +17,20 @@ interface State {
   revisions: Revision[];
   versions: Version[];
   notices: Notice[];
-  mobilePreview: boolean;
+  platform: Platform;
+  defenseDate: string; // set by the Chairperson
+  panel: string[]; // assigned by the Chairperson
+  defenseTime: string; // set by the Coordinator
+  venue: string;
+  qaFile: string; // quality assurance certificate from the group
+  copiesRecorded: boolean; // five archival copies
+  recommendation: string; // posted by the Adviser
+  adviserApproved: boolean;
+  defenseApproved: boolean; // Chairperson approved the oral defense
+  score: SampleId | null; // submitted Panelist evaluation
+  panelApproved: boolean;
+  cleared: boolean;
+  printingApproved: boolean;
 }
 
 const initial: State = {
@@ -27,8 +42,23 @@ const initial: State = {
   revisions: INITIAL_REVISIONS,
   versions: INITIAL_VERSIONS,
   notices: INITIAL_NOTICES,
-  mobilePreview: false,
+  platform: "web",
+  defenseDate: "",
+  panel: [],
+  defenseTime: "",
+  venue: "",
+  qaFile: "",
+  copiesRecorded: false,
+  recommendation: "",
+  adviserApproved: false,
+  defenseApproved: false,
+  score: null,
+  panelApproved: false,
+  cleared: false,
+  printingApproved: false,
 };
+
+type Decisions = Pick<State, "defenseDate" | "panel" | "defenseTime" | "venue" | "qaFile" | "copiesRecorded" | "recommendation" | "adviserApproved" | "defenseApproved" | "score" | "panelApproved" | "cleared" | "printingApproved">;
 
 interface Store extends State {
   signIn: (role?: string) => void;
@@ -40,8 +70,10 @@ interface Store extends State {
   setRevision: (id: string, status: RevisionStatus) => void;
   addVersion: (v: Omit<Version, "id" | "status" | "author" | "date">) => Version;
   markRead: (id: string) => void;
-  toggleMobile: () => void;
+  setPlatform: (p: Platform) => void;
   reset: () => void;
+  decide: (change: Partial<Decisions>, title: string, detail: string, to: string, role?: string) => void;
+  addComment: (comment: string) => void;
   toast: string | null;
   say: (msg: string) => void;
 }
@@ -127,8 +159,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return version;
     },
     markRead: (id) => setS((p) => ({ ...p, notices: p.notices.map((n) => (n.id === id ? { ...n, read: true } : n)) })),
-    toggleMobile: () => setS((p) => ({ ...p, mobilePreview: !p.mobilePreview })),
-    reset: () => setS({ ...initial, signedIn: true }),
+    setPlatform: (platform) => setS((p) => ({ ...p, platform })),
+    decide: (change, title, detail, to, role) =>
+      setS((p) => ({ ...p, ...change, notices: [{ id: `n-${Date.now()}`, title, detail, to, role, read: false }, ...p.notices] })),
+    addComment: (comment) =>
+      setS((p) => {
+        const id = `REV-${String(p.revisions.length + 1).padStart(3, "0")}`;
+        return {
+          ...p,
+          revisions: [...p.revisions, { id, title: "Panel comment on Chapter 3", where: "Ch. 3 Methodology · Panelist A", status: "Pending" as const, comment }],
+          notices: [{ id: `n-${id}`, title: "Revision request added", detail: "Panelist A · Chapter 3", to: `/feedback/${id}`, read: false }, ...p.notices],
+        };
+      }),
+    reset: () => setS((p) => ({ ...initial, signedIn: true, platform: p.platform })),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [s, toast]);
 
@@ -142,8 +185,8 @@ export function useStore() {
 }
 
 export const badgeTone = (status: string): "" | "warn" | "ok" | "bad" => {
-  if (["Completed", "Approved", "Verified", "Resolved", "Submitted", "Posted"].includes(status)) return "ok";
+  if (["Completed", "Approved", "Verified", "Resolved", "Submitted", "Posted", "Issued", "Recorded", "Scheduled", "Uploaded"].includes(status)) return "ok";
   if (["Pending", "Upcoming", "Draft", "Not submitted"].includes(status)) return "warn";
-  if (["Needs Revision", "Overdue"].includes(status)) return "bad";
+  if (["Needs Revision", "Overdue", "Blocked"].includes(status)) return "bad";
   return "";
 };
